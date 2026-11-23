@@ -35,15 +35,25 @@ jobs:
         # Download a Google Drive file, retrying if Drive returns an HTML page
         # (e.g. a download quota warning) instead of an HDF5 file
         download () {   # $1 = Google Drive file ID, $2 = output path
+          url="https://drive.usercontent.google.com/download?id=$1&export=download"
           for attempt in 1 2 3; do
-            rm -f "$2" /tmp/cookies.txt
-            wget --load-cookies /tmp/cookies.txt "https://docs.google.com/uc?export=download&confirm=$(wget --quiet --save-cookies /tmp/cookies.txt --keep-session-cookies --no-check-certificate "https://docs.google.com/uc?export=download&id=$1" -O- | LC_ALL=C sed -En 's/.*confirm=([0-9A-Za-z_]+).*/\1/p')&id=$1" -O "$2" || true
+            rm -f "$2"
+            wget --no-verbose "$url" -O "$2" || true
+
+            # Files over ~100 MB first return a 'virus scan warning' page, whose
+            # 'Download anyway' form needs confirm=t plus a one-time uuid
+            if grep -q 'name="uuid"' "$2" 2>/dev/null; then
+              uuid=$(LC_ALL=C sed -En 's/.*name="uuid" value="([^"]+)".*/\1/p' "$2")
+              rm -f "$2"
+              wget --no-verbose "$url&confirm=t&uuid=$uuid" -O "$2" || true
+            fi
 
             # All HDF5 files start with the bytes '\x89HDF'
             if [[ -f "$2" && "$(head -c 4 "$2" | tail -c 3)" == "HDF" ]]; then
               return 0
             fi
             echo "Attempt $attempt: $2 is not an HDF5 file ($(wc -c < "$2" 2>/dev/null || echo 0) bytes), retrying in 60 s"
+            head -c 500 "$2" 2>/dev/null; echo
             sleep 60
           done
           echo "Error: could not download $2 from Google Drive"
@@ -54,7 +64,6 @@ jobs:
         mkdir -p inputs/chemistry_grids
         download 1VxIhlVwOelix4BOZxa7oieV5hbP4Q8Bx inputs/opacity/Opacity_database_cia.hdf5
         download 1ar1u7yMnMvWAp6bLc2kENg2b4khxdww3 inputs/chemistry_grids/fastchem_database.hdf5
-        rm -f /tmp/cookies.txt
         ls -l inputs/opacity inputs/chemistry_grids
 
     - name: Share input files with the test jobs
