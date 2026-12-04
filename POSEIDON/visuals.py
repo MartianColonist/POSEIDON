@@ -4799,7 +4799,8 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
                               tick_labelsize = 8, 
                               title_fontsize = 12, title_vert_spacing = 0.2,
                               custom_labels = [], custom_ticks = [],
-                              alpha_hist = 0.4, show_title = True,
+                              alpha_hist = 0.4, alpha_lines = None,
+                              show_title = True,
                               two_sigma_upper_limits_full = [], two_sigma_lower_limits_full = [],
                               orientation = 'vertical',
                               title_alpha_list = [], use_parameter_color_for_title = False,
@@ -4850,6 +4851,11 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
         alpha_hist (float or list of floats, optional):
             Alpha value for histogram bars. Default is 0.4.
             Can be a list for multiple histograms stacked. 
+        alpha_lines (float, optional):
+            Alpha value for the vertical lines showing the median, +/- 1σ
+            range, and 2σ upper / lower limits (including the limit arrows).
+            If None, defaults to 0.7 (median), 1.0 (+/- 1σ), and 0.8
+            (2σ limits). If provided, overrides all three values.
         show_title (bool, optional):
             Whether to show titles on the plots. Default is True.
         two_sigma_upper_limits_full (1D or 2D list of str, optional):
@@ -4878,6 +4884,16 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
 
     # Select theme for dark/light mode
     theme = dark_theme if dark_mode else light_theme
+
+    # Set transparency of the median, 1σ, and 2σ limit lines
+    if (alpha_lines is None):
+        alpha_median = 0.7
+        alpha_sigma = 1.0
+        alpha_limit = 0.8
+    else:
+        alpha_median = alpha_lines
+        alpha_sigma = alpha_lines
+        alpha_limit = alpha_lines
 
     # If user doesn't specify number of rows or columns, place 3 histograms on each row
     if ((N_rows == None) or (N_columns == None)):
@@ -5091,13 +5107,13 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
 
                     # Plot median and +/- 1σ confidence intervals
                     if orientation == 'vertical':
-                        ax.axvline(median, lw=2, ls="-", alpha=0.7, color=constraint_colour)
-                        ax.axvline(low1, lw=1, ls="dashed", color=constraint_colour)
-                        ax.axvline(high1, lw=1, ls="dashed", color=constraint_colour)
+                        ax.axvline(median, lw=2, ls="-", alpha=alpha_median, color=constraint_colour)
+                        ax.axvline(low1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)
+                        ax.axvline(high1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)
                     else:
-                        ax.axhline(median, lw=2, ls="-", alpha=0.7, color=parameter_colour_list[q])
-                        ax.axhline(low1, lw=1, ls="dashed", color=parameter_colour_list[q])
-                        ax.axhline(high1, lw=1, ls="dashed", color=parameter_colour_list[q])  
+                        ax.axhline(median, lw=2, ls="-", alpha=alpha_median, color=parameter_colour_list[q])
+                        ax.axhline(low1, lw=1, ls="dashed", alpha=alpha_sigma, color=parameter_colour_list[q])
+                        ax.axhline(high1, lw=1, ls="dashed", alpha=alpha_sigma, color=parameter_colour_list[q])  
 
                 # Title has 2 sigma upper/lower limits where user flags the given parameter
                 else:
@@ -5132,14 +5148,14 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
                         title = "{0} < {1}".format(param_label, title)
 
                         # Plot arrow for upper limit
-                        ax.axvline(qh, lw=2, ls="-", color=constraint_colour, alpha=0.8)
+                        ax.axvline(qh, lw=2, ls="-", color=constraint_colour, alpha=alpha_limit)
                         ax.annotate('', xy=(qh, (0.9 - 0.1 * m)),
                                     xytext=((qh - (0.2 * (ax.get_xlim()[1] - ax.get_xlim()[0]))), (0.9 - 0.1 * m)), 
                                     xycoords=('data', 'axes fraction'), textcoords=('data', 'axes fraction'),
                                     arrowprops=dict(facecolor=constraint_colour, color=constraint_colour, 
                                                     edgecolor=constraint_colour, arrowstyle='<|-', 
-                                                    lw=2, ls='-', shrinkA=0, shrinkB=0),
-                                    alpha=0.8)
+                                                    lw=2, ls='-', shrinkA=0, shrinkB=0,
+                                                    alpha=alpha_limit))
 
                     elif (param in two_sigma_lower_limits):
 
@@ -5152,14 +5168,14 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
                         title = "{0} > {1}".format(param_label, title)
 
                         # Plot arrow for lower limit
-                        ax.axvline(ql, lw=2, ls="-", color=constraint_colour, alpha=0.8)
+                        ax.axvline(ql, lw=2, ls="-", color=constraint_colour, alpha=alpha_limit)
                         ax.annotate('', xy=(ql + (0.2 * (ax.get_xlim()[1] - ax.get_xlim()[0])), (0.9 - 0.1 * m)), 
                                     xytext=(ql, (0.9 - 0.1 * m)), 
                                     xycoords=('data', 'axes fraction'), textcoords=('data', 'axes fraction'),
                                     arrowprops=dict(facecolor=constraint_colour, color=constraint_colour, 
                                                     edgecolor=constraint_colour, arrowstyle='-|>', 
-                                                    lw=2, ls='-', shrinkA=0, shrinkB=0),
-                                    alpha=0.8)
+                                                    lw=2, ls='-', shrinkA=0, shrinkB=0,
+                                                    alpha=alpha_limit))
 
                     else:
 
@@ -5170,13 +5186,13 @@ def plot_retrieved_parameters(axes_in, param_vals, plot_parameters, parameter_co
 
                         # Plot median and +/- 1σ confidence intervals
                         if orientation == 'vertical':
-                            ax.axvline(median, lw=2, ls="-", alpha=0.7, color=constraint_colour)
-                            ax.axvline(low1, lw=1, ls="dashed", color=constraint_colour)
-                            ax.axvline(high1, lw=1, ls="dashed", color=constraint_colour)
+                            ax.axvline(median, lw=2, ls="-", alpha=alpha_median, color=constraint_colour)
+                            ax.axvline(low1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)
+                            ax.axvline(high1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)
                         else:
-                            ax.axhline(median, lw=2, ls="-", alpha=0.7, color=constraint_colour)
-                            ax.axhline(low1, lw=1, ls="dashed", color=constraint_colour)
-                            ax.axhline(high1, lw=1, ls="dashed", color=constraint_colour)                     
+                            ax.axhline(median, lw=2, ls="-", alpha=alpha_median, color=constraint_colour)
+                            ax.axhline(low1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)
+                            ax.axhline(high1, lw=1, ls="dashed", alpha=alpha_sigma, color=constraint_colour)                     
 
                 # Plot title
                 if (is_ratio_solar_normalised and (title is not None)):
@@ -5375,7 +5391,7 @@ def plot_histograms(planet, models, plot_parameters,
                     tick_labelsize = 11, 
                     title_fontsize = 12, title_vert_spacing = 0.20,
                     custom_labels = [], custom_ticks = [],
-                    alpha_hist = 0.4, 
+                    alpha_hist = 0.4, alpha_lines = None,
                     two_sigma_upper_limits = [], two_sigma_lower_limits = [],
                     orientation = 'vertical', title_alpha_list = [],
                     use_parameter_color_for_title = False,
@@ -5442,6 +5458,11 @@ def plot_histograms(planet, models, plot_parameters,
         alpha_hist (float or list of floats, optional):
             Transparency for the histograms. Default is 0.4.
             Can be a list (for each histogram)
+        alpha_lines (float, optional):
+            Transparency for the vertical lines showing the median, +/- 1σ
+            range, and 2σ upper / lower limits (including the limit arrows).
+            If None, defaults to 0.7 (median), 1.0 (+/- 1σ), and 0.8
+            (2σ limits). If provided, overrides all three values.
         two_sigma_upper_limits (1D or 2D list of str, optional):
             List of parameters with two sigma upper limits. Default is empty list.
             If 1D, will apply two_sigma_upper_limit to all models. If 2D, will 
@@ -5781,6 +5802,7 @@ def plot_histograms(planet, models, plot_parameters,
                                     custom_labels = custom_labels,
                                     custom_ticks = custom_ticks,
                                     alpha_hist = alpha_hist,
+                                    alpha_lines = alpha_lines,
                                     show_title = show_title,
                                     two_sigma_upper_limits_full = two_sigma_upper_limits,
                                     two_sigma_lower_limits_full = two_sigma_lower_limits,
