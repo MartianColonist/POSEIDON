@@ -608,10 +608,12 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
         param_name = param_names[i]
         sx_hist = smooth_hist[i]
         if isinstance(sx_hist, int_type):
-            n, b = np.histogram(x, bins=sx_hist, weights=weights, range=np.sort(span[i]))
+            n, b = np.histogram(x, bins=sx_hist, weights=weights,
+                                range=np.sort(span[i]), density=True)
         else:
             bins = int(round(10. / sx_hist))
-            n, b = np.histogram(x, bins=bins, weights=weights, range=np.sort(span[i]))
+            n, b = np.histogram(x, bins=bins, weights=weights,
+                                range=np.sort(span[i]), density=True)
             n = norm_kde(n, 10.)
         
         # Update the global maximum histogram value for this parameter
@@ -626,10 +628,12 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
     for i, x in enumerate(samples):
         sx_hist = smooth_hist[i]
         if isinstance(sx_hist, int_type):
-            n, b = np.histogram(x, bins=sx_hist, weights=weights, range=np.sort(span[i]))
+            n, b = np.histogram(x, bins=sx_hist, weights=weights,
+                                range=np.sort(span[i]), density=True)
         else:
             bins = int(round(10. / sx_hist))
-            n, b = np.histogram(x, bins=bins, weights=weights, range=np.sort(span[i]))
+            n, b = np.histogram(x, bins=bins, weights=weights,
+                                range=np.sort(span[i]), density=True)
             n = norm_kde(n, 10.)
         max_hist_values[i] = max(max_hist_values[i], max(n))
 
@@ -678,9 +682,11 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
         if isinstance(sx_hist, int_type):
             # If `sx` is an integer, plot a weighted histogram with
             # `sx` bins within the provided bounds.
+            # The histogram is normalised to unit area (density = True), so
+            # posteriors from multiple retrievals can be compared honestly.
             n, b, patches = ax.hist(x, bins=sx_hist, weights=weights, color=colour_plt,
                               edgecolor=theme['ax_edge_colour'], lw = 0.8,
-                              range=np.sort(span[i]),
+                              range=np.sort(span[i]), density=True,
                               **hist_kwargs)
             # Add border
          #   n, b, _ = ax.hist(x, bins=sx_hist, weights=weights, edgecolor='black',
@@ -691,9 +697,10 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
             # If `sx` is a float, oversample the data relative to the
             # smoothing filter by a factor of 10, then use a Gaussian
             # filter to smooth the results.
+            # The histogram is normalised to unit area before smoothing.
             bins = int(round(10. / sx_hist))
             n, b = np.histogram(x, bins=bins, weights=weights,
-                                range=np.sort(span[i]))
+                                range=np.sort(span[i]), density=True)
             n = norm_kde(n, 10.)
             b0 = 0.5 * (b[1:] + b[:-1])
             n, b, patches = ax.hist(b0, bins=b, weights=n,
@@ -1154,6 +1161,8 @@ def generate_overplot(planet, models, params_to_plot = None,
             Desired colour for the histograms and probability contours.
         span (list of tuples of float):
             Range to plot for each parameter (overrules default +/- 5σ range).
+            The same range is used for every model, with the default range
+            being the union of each model's +/- 5σ range.
         overplot_name (str):
             Optional file name prefix for the overplot.
         two_sigma_upper_limits (list of str):
@@ -1218,7 +1227,16 @@ def generate_overplot(planet, models, params_to_plot = None,
         # Identify output directory location
         output_dir = "./POSEIDON_output/" + planet_name + "/retrievals/"
 
-        # Loop over each retrieval model
+        # Clear histogram maxima stored by any previous overplot
+        global_max_hist_values.clear()
+
+        # Initialise lists to store the samples and settings for each model
+        results_list = []
+        alpha_hist_list = []
+        upper_limits_list = []
+        lower_limits_list = []
+
+        # Loop over each retrieval model to load its posterior samples
         for m in range(N_models):
 
             model = models[m]
@@ -1301,6 +1319,56 @@ def generate_overplot(planet, models, params_to_plot = None,
                 # Package results dictionary expected by the cornerplot function
                 results = dict(samples=samples, weights=weights, logvol=None)
 
+            # Store this model's samples and plot settings
+            results_list.append(results)
+            alpha_hist_list.append(alpha_hist_model)
+            upper_limits_list.append(two_sigma_upper_limits_m)
+            lower_limits_list.append(two_sigma_lower_limits_m)
+
+        #***** Compute a common plotting range shared by all models *****#
+
+        # Using the same span for each model ensures identical histogram bins
+        # and axis limits, so no model's posterior is clipped
+        N_params_plot = results_list[0]['samples'].shape[1]
+
+        # Default span is the 99.9999% (~5σ) credible range of each parameter
+        if (span is None):
+            span_in = [0.999999426697 for i in range(N_params_plot)]
+        else:
+            span_in = list(span)
+
+        if (len(span_in) != N_params_plot):
+            raise Exception("Error: the length of span does not match the " +
+                            "number of parameters being plotted.")
+
+        shared_span = []
+
+        for i in range(N_params_plot):
+
+            # An explicit (min, max) range is used as provided
+            try:
+                x_min, x_max = span_in[i]
+                shared_span.append((x_min, x_max))
+
+            # Otherwise, take the union of each model's credible range
+            except TypeError:
+                q = [0.5 - 0.5 * span_in[i], 0.5 + 0.5 * span_in[i]]
+                x_min_models = []
+                x_max_models = []
+
+                for results in results_list:
+                    x_min_m, x_max_m = _quantile(results['samples'][:,i], q,
+                                                 weights = results['weights'])
+                    x_min_models.append(x_min_m)
+                    x_max_models.append(x_max_m)
+
+                shared_span.append((np.min(x_min_models), np.max(x_max_models)))
+
+        # Loop over each retrieval model to add it to the overplot
+        for m in range(N_models):
+
+            results = results_list[m]
+
             # Generate corner plot
             existing_fig = cornerplot(results,
                                       quantiles=[0.1587, 0.5, 0.8413],
@@ -1313,7 +1381,7 @@ def generate_overplot(planet, models, params_to_plot = None,
                                       labels=params_latex,
                                       param_names=params_to_plot,
                                       truths=true_vals,
-                                      span=span,
+                                      span=shared_span,
                                       truth_colour=truth_colour,
                                       label_kwargs={'fontsize': 18},
                                       hist_kwargs={'histtype': 'stepfilled'},
@@ -1324,10 +1392,10 @@ def generate_overplot(planet, models, params_to_plot = None,
                                                     },
                                       fig=existing_fig,
                                       model_idx=m,
-                                      two_sigma_upper_limits=two_sigma_upper_limits_m,
-                                      two_sigma_lower_limits=two_sigma_lower_limits_m,
+                                      two_sigma_upper_limits=upper_limits_list[m],
+                                      two_sigma_lower_limits=lower_limits_list[m],
                                       title_vertical_padding=title_vertical_padding,
-                                      alpha_hist=alpha_hist_model,
+                                      alpha_hist=alpha_hist_list[m],
                                       alpha_hist_edge=alpha_hist_edge,
                                       dark_mode=dark_mode,
                                      )
