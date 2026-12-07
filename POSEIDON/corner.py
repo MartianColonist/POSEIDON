@@ -401,7 +401,7 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
                show_titles=True, title_kwargs=None, title_fontsize = 12,
                truths=None, truth_colour='red', truth_kwargs=None, 
                max_n_ticks=5, top_ticks=False, use_math_text=False, 
-               verbose=False, fig=None, model_idx = None, 
+               verbose=False, fig=None, model_idx = None, title_idx = None,
                two_sigma_upper_limits = [], two_sigma_lower_limits = [],
                title_vertical_padding = 0.1, dark_mode = False,
                alpha_hist = 0.4, alpha_hist_edge = 0.7):
@@ -478,6 +478,13 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
             If provided, overplot the traces and marginalised 1D histograms
             onto the provided figure. Otherwise, by default an internal figure
             is generated.
+        model_idx (int):
+            Index of this model when overplotting multiple retrievals.
+        title_idx (list of int):
+            Vertical stacking position of the title and limit arrow for each
+            parameter when overplotting (defaults to model_idx for all
+            parameters). Used so titles stay adjacent when some models do
+            not contain a given parameter.
         two_sigma_upper_limits (list of str):
             List of parameters for which the 2σ upper limit will be plotted instead of the 1σ range.
         two_sigma_lower_limits (list of str):
@@ -544,6 +551,13 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
                                                  "dimensions than samples!"
     ndim, nsamps = samples.shape
 
+    # Flag parameters absent from this model (all samples are NaN)
+    param_present = ~np.all(np.isnan(samples), axis = 1)
+
+    # By default, stack titles for each parameter in order of model index
+    if ((title_idx is None) and (model_idx is not None)):
+        title_idx = [model_idx for i in range(ndim)]
+
     # Check weights
     if weights.ndim != 1:
         raise ValueError("Weights must be 1-D.")
@@ -605,6 +619,11 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
 
     # Determine the maximum value of all histograms for each parameter
     for i, x in enumerate(samples):
+
+        # Skip parameters absent from this model
+        if (param_present[i] == False):
+            continue
+
         param_name = param_names[i]
         sx_hist = smooth_hist[i]
         if isinstance(sx_hist, int_type):
@@ -626,6 +645,11 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
     # Determine the maximum value of all histograms for each parameter
     max_hist_values = np.zeros(ndim)
     for i, x in enumerate(samples):
+
+        # Skip parameters absent from this model
+        if (param_present[i] == False):
+            continue
+
         sx_hist = smooth_hist[i]
         if isinstance(sx_hist, int_type):
             n, b = np.histogram(x, bins=sx_hist, weights=weights,
@@ -639,6 +663,10 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
 
     # Plotting
     for i, x in enumerate(samples):
+
+        # Skip parameters absent from this model
+        if (param_present[i] == False):
+            continue
         
         param_name = param_names[i]
         
@@ -750,7 +778,7 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
                     
                     # Plot arrow for upper limit
                     if model_idx is not None:
-                        arrow_y_pos = 0.9 - 0.05 * model_idx
+                        arrow_y_pos = 0.9 - 0.05 * title_idx[i]
                     else:
                         arrow_y_pos = 0.9
                     ax.axvline(qh, lw=2, ls="-", color=colour_quantile_plt)
@@ -768,7 +796,7 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
 
                     # Plot arrow for lower limit
                     if model_idx is not None:
-                        arrow_y_pos = 0.9 - 0.05 * model_idx
+                        arrow_y_pos = 0.9 - 0.05 * title_idx[i]
                     else:
                         arrow_y_pos = 0.9
                     ax.axvline(ql, lw=2, ls="-", color=colour_quantile_plt)
@@ -866,7 +894,7 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
                     title = "{0} = {1}".format(labels[i], title)
 
             if model_idx is not None:
-                ax.text(0.5, 1 + model_idx * title_vertical_padding,
+                ax.text(0.5, 1 + title_idx[i] * title_vertical_padding,
                         title,
                         horizontalalignment="center",
                         verticalalignment="bottom",
@@ -927,6 +955,11 @@ def cornerplot(results, span=None, quantiles=[0.1587, 0.5, 0.8413],
                 [l.set_rotation(45) for l in ax.get_yticklabels()]
                 ax.set_ylabel(labels[i], color=theme['text_colour'], **label_kwargs)
                 ax.yaxis.set_label_coords(-0.3, 0.5)
+
+            # Skip correlations with a parameter absent from this model
+            if (param_present[j] == False):
+                continue
+
             # Generate distribution.
             sx_corr = smooth_corr[j]
             sy_corr = smooth_corr[j]
@@ -973,6 +1006,7 @@ def generate_cornerplot(planet, model, params_to_plot = None,
                         N_bins = 30, dark_mode = False, labels = None, colour_quantile = 'royalblue',
                         label_kwargs = {'fontsize':18},
                         alpha_hist = 0.5, alpha_hist_edge = 0.7,
+                        save_fig = True,
                         ):
     '''
     Generate giant triangle plot of doom to visualise the results of a 
@@ -1015,6 +1049,8 @@ def generate_cornerplot(planet, model, params_to_plot = None,
             transparency for this model as its only element. Defaults to 0.5.
         alpha_hist_edge (float, optional):
             Transparency for the 1D histogram borders. Defaults to 0.7.
+        save_fig (bool, optional):
+            If True, saves a PDF in the POSEIDON output folder.
     
     Returns:
         fig (matplotlib figure object):
@@ -1127,9 +1163,11 @@ def generate_cornerplot(planet, model, params_to_plot = None,
             results_prefix = output_dir + 'results/' + corner_name
 
         # Save corner plot in results directories
-        plt.savefig(results_prefix + '_corner.pdf', bbox_inches='tight')
+        if (save_fig == True):
+            fig.savefig(results_prefix + '_corner.pdf', bbox_inches = 'tight',
+                        facecolor = fig.get_facecolor())
 
-        return (fig, axes)
+        return fig
 
 
 def generate_overplot(planet, models, params_to_plot = None, 
@@ -1143,6 +1181,7 @@ def generate_overplot(planet, models, params_to_plot = None,
                       dark_mode = False,
                       alpha_hist = 0.4,
                       alpha_hist_edge = 0.7,
+                      save_fig = True,
                       ):
     '''
     Generate overplotted giant triangle plot of doom to visualise the results 
@@ -1187,6 +1226,8 @@ def generate_overplot(planet, models, params_to_plot = None,
             for each retrieval model. Defaults to 0.4.
         alpha_hist_edge (float, optional):
             Transparency for the 1D histogram borders. Defaults to 0.7.
+        save_fig (bool, optional):
+            If True, saves a PDF in the POSEIDON output folder.
 
     Returns:
         fig (matplotlib figure object):
@@ -1285,14 +1326,17 @@ def generate_overplot(planet, models, params_to_plot = None,
                 # Extract quantities needed to use the Dynesty corner plotting script
                 data = a.get_data()
                 i = data[:, 1].argsort()[::-1]
-                if params_to_plot is not None:
-                    indices_to_plot = [
-                        list(param_names).index(param) for param in params_to_plot
-                    ]
-                    samples = data[i][:, [2 + index for index in indices_to_plot]]
-                else:
-                    params_to_plot = param_names
-                    samples = data[i, 2:]
+                if (params_to_plot is None):
+                    params_to_plot = list(param_names)
+
+                # Parameters absent from this model are filled with NaN, so
+                # their panels are skipped for this model
+                samples = np.full((len(i), len(params_to_plot)), np.nan)
+
+                for q, param in enumerate(params_to_plot):
+                    if (param in param_names):
+                        samples[:,q] = data[i, 2 + list(param_names).index(param)]
+
                 weights = data[i, 0]
                 loglike = data[i, 1]
                 Z = s["global evidence"]
@@ -1308,11 +1352,17 @@ def generate_overplot(planet, models, params_to_plot = None,
 
                 samples = external_samples[m]
 
-                # Extract samples only for parameters in params_to_plot
-                indices_to_plot = [list(param_names).index(param) for param in params_to_plot]
-                samples = samples[:,indices_to_plot]
+                N_samples = len(samples[:,0])
 
-                N_samples = len(samples[:,0])  
+                # Extract samples only for parameters in params_to_plot, with
+                # parameters absent from this model filled with NaN
+                samples_plot = np.full((N_samples, len(params_to_plot)), np.nan)
+
+                for q, param in enumerate(params_to_plot):
+                    if (param in param_names):
+                        samples_plot[:,q] = samples[:, list(param_names).index(param)]
+
+                samples = samples_plot
 
                 weights = np.ones(N_samples) / N_samples   # Assume equally weighted!
 
@@ -1357,17 +1407,35 @@ def generate_overplot(planet, models, params_to_plot = None,
                 x_max_models = []
 
                 for results in results_list:
-                    x_min_m, x_max_m = _quantile(results['samples'][:,i], q,
-                                                 weights = results['weights'])
+
+                    x = results['samples'][:,i]
+
+                    # Skip models that do not contain this parameter
+                    if np.all(np.isnan(x)):
+                        continue
+
+                    x_min_m, x_max_m = _quantile(x, q, weights = results['weights'])
                     x_min_models.append(x_min_m)
                     x_max_models.append(x_max_m)
 
+                if (len(x_min_models) == 0):
+                    raise Exception("Error: " + params_to_plot[i] + " is not a " +
+                                    "free parameter in any of the models.")
+
                 shared_span.append((np.min(x_min_models), np.max(x_max_models)))
+
+        # Flag which parameters each model contains
+        param_present = np.array([~np.all(np.isnan(results['samples']), axis = 0)
+                                  for results in results_list])
 
         # Loop over each retrieval model to add it to the overplot
         for m in range(N_models):
 
             results = results_list[m]
+
+            # Stack each title above those of earlier models containing the
+            # same parameter, so titles stay adjacent regardless of model order
+            title_idx = np.sum(param_present[:m,:], axis = 0)
 
             # Generate corner plot
             existing_fig = cornerplot(results,
@@ -1392,6 +1460,7 @@ def generate_overplot(planet, models, params_to_plot = None,
                                                     },
                                       fig=existing_fig,
                                       model_idx=m,
+                                      title_idx=title_idx,
                                       two_sigma_upper_limits=upper_limits_list[m],
                                       two_sigma_lower_limits=lower_limits_list[m],
                                       title_vertical_padding=title_vertical_padding,
@@ -1407,18 +1476,21 @@ def generate_overplot(planet, models, params_to_plot = None,
                                  color=colour_schemes[m],
                                  )
 
-        # Select theme for dark/light mode
-        theme = dark_theme if dark_mode else light_theme
+        # Unpack figure containing all overplotted models
+        fig = existing_fig[0]
 
         # Save corner plot in results directory
-        if (overplot_name is None):
-            overplot_name = ''
-            for model_display_name in model_display_names:
-                overplot_name += model_display_name + '_'
-            results_prefix = output_dir + 'results/' + overplot_name
-        else:
-            results_prefix = output_dir + 'results/' + overplot_name + '_'
+        if (save_fig == True):
 
-        plt.savefig(results_prefix + 'corner_overplot.pdf', bbox_inches='tight')
+            if (overplot_name is None):
+                overplot_name = ''
+                for model_display_name in model_display_names:
+                    overplot_name += model_display_name + '_'
+                results_prefix = output_dir + 'results/' + overplot_name
+            else:
+                results_prefix = output_dir + 'results/' + overplot_name + '_'
 
-        return existing_fig
+            fig.savefig(results_prefix + 'corner_overplot.pdf', bbox_inches = 'tight',
+                        facecolor = fig.get_facecolor())
+
+        return fig
