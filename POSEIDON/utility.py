@@ -13,6 +13,7 @@ from mpi4py import MPI
 from numba import jit, cuda
 from spectres import spectres
 from scipy.interpolate import interp1d as Interp
+from scipy.stats import chi2
 
 from .parameters import split_params
 
@@ -1609,15 +1610,15 @@ def return_quantiles(stats, param, i, radius_unit, spectrum_type,
 def write_summary_file(results_prefix, planet_name, retrieval_name, 
                        sampling_algorithm, n_params, N_live, ev_tol, param_names, 
                        stats, ln_Z, ln_Z_err, reduced_chi_square, chi_square,
-                       dof, best_fit_params, wl, R, instruments, datasets,
-                       radius_unit, spectrum_type):
-    ''' 
+                       p_chi_square, dof, best_fit_params, wl, R, instruments,
+                       datasets, radius_unit, spectrum_type):
+    '''
     Write a file summarising the main results from a POSEIDON retrieval.
-        
-    Contains the key model stats (Bayesian evidence and best-fitting chi^2)
-    and the +/- 1, 2, 3, and 5 sigma constraints, alongside other helpful
-    information for future reference.
-    
+
+    Contains the key model stats (Bayesian evidence, best-fitting chi^2, and
+    the chi^2 goodness-of-fit probability) and the +/- 1, 2, 3, and 5 sigma
+    constraints, alongside other helpful information for future reference.
+
     '''
     
     # Specify location where results file will be saved
@@ -1681,12 +1682,22 @@ def write_summary_file(results_prefix, planet_name, retrieval_name,
 
     # Add chi^2 statistics
     if (np.isnan(reduced_chi_square) == False):
+
+        # Format p(chi^2) to 3 significant figures (decimals for p > 1e-3)
+        if (p_chi_square > 0.999):
+            p_chi_square_str = '> 0.999'
+        elif (p_chi_square >= 1.0e-3):
+            p_chi_square_str = '= ' + '{:.3g}'.format(p_chi_square)
+        else:
+            p_chi_square_str = '= ' + '{:.2e}'.format(p_chi_square)
+
         lines += ['\n',
                 'Best reduced chi-square:\n',
                 '\n',
                 '-> chi^2_red = ' + stats_formatter.format(reduced_chi_square) + '\n',
                 '-> degrees of freedom = ' + str(dof) + '\n',
                 '-> chi^2 = ' + stats_formatter.format(chi_square) + '\n',
+                '-> p(chi^2) ' + p_chi_square_str + '\n',
                 '\n',
                 '#################################\n']
     else:
@@ -1700,6 +1711,7 @@ def write_summary_file(results_prefix, planet_name, retrieval_name,
                 '-> chi^2_red = Undefined\n',
                 '-> degrees of freedom = Undefined\n',
                 '-> chi^2 = ' + stats_formatter.format(chi_square) + '\n',
+                '-> p(chi^2) = Undefined\n',
                 '\n',
                 '#################################\n']
     
@@ -1872,16 +1884,23 @@ def write_MultiNest_results(planet, model, data, retrieval_name,
 
         # Check for N_params >= N_data, for which chi^2_r is undefined
         if ((len(ydata) - n_params) > 0):
-            dof = (len(ydata) - n_params)  
+            dof = (len(ydata) - n_params)
             reduced_chi_square = best_chi_square/dof
+
+            # Probability of a chi^2 at least this large for dof degrees of
+            # freedom, assuming independent Gaussian uncertainties
+            p_chi_square = chi2.sf(best_chi_square, dof)
+
         else:
             dof = np.nan
             reduced_chi_square = np.nan
-            
+            p_chi_square = np.nan
+
     else:
         best_chi_square = np.nan
         dof = np.nan
         reduced_chi_square = np.nan
+        p_chi_square = np.nan
 
     # Load relevant results directories
     samples_prefix = '../samples/' + retrieval_name
@@ -1894,8 +1913,8 @@ def write_MultiNest_results(planet, model, data, retrieval_name,
     write_summary_file(results_prefix, planet_name, retrieval_name, 
                        sampling_algorithm, n_params, N_live, ev_tol, param_names, 
                        stats, ln_Z, ln_Z_err, reduced_chi_square, best_chi_square,
-                       dof, best_fit_params, wl, R, instruments, datasets,
-                       radius_unit, spectrum_type)
+                       p_chi_square, dof, best_fit_params, wl, R, instruments,
+                       datasets, radius_unit, spectrum_type)
 
 
 def get_vmr(name, mol, planet_name):
