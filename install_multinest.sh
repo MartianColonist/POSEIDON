@@ -186,9 +186,27 @@ conda install -y --prefix "$CONDA_PREFIX" --override-channels -c conda-forge \
 # conda-forge's Open MPI tries UCX for MPI shared memory windows, which prints
 # an error for every window on machines without UCX hardware (e.g. laptops).
 # Open MPI's own shared memory component works everywhere, so use that.
+# The setting goes in the environment's Open MPI parameter file, which Open MPI
+# reads even when the environment is not activated (e.g. Jupyter kernels).
+# A conda environment variable is not used, since some conda versions
+# upper-case variable names on activation, which Open MPI then ignores.
 if [[ "$MPI_CHOICE" == "openmpi" ]]; then
-    conda env config vars set --prefix "$CONDA_PREFIX" OMPI_MCA_osc="^ucx" \
-        > /dev/null
+    MCA_PARAMS_FILE="$CONDA_PREFIX/etc/openmpi-mca-params.conf"
+    mkdir -p "$CONDA_PREFIX/etc"
+
+    # Only add the setting once (this script may be run more than once)
+    if ! grep -q '^[[:space:]]*osc[[:space:]]*=' "$MCA_PARAMS_FILE" \
+         2> /dev/null; then
+        printf '\n%s\n%s\n' \
+            "# Added by POSEIDON's install_multinest.sh: skip UCX for MPI shared memory" \
+            "osc = ^ucx" >> "$MCA_PARAMS_FILE"
+    fi
+
+    # Remove the conda environment variable set by earlier versions of this
+    # script (it has no effect when conda upper-cases its name)
+    conda env config vars unset --prefix "$CONDA_PREFIX" OMPI_MCA_osc \
+        > /dev/null 2>&1 || true
+
     export OMPI_MCA_osc="^ucx"
 fi
 
