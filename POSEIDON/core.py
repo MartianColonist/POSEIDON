@@ -2400,6 +2400,10 @@ def set_priors(planet, star, model, data, prior_types = {}, prior_ranges = {}):
     
     '''
 
+    # Copy the user's dictionaries, since entries are converted and added below
+    prior_types = dict(prior_types)
+    prior_ranges = dict(prior_ranges)
+
     # Unpack parameter names
     param_names = model['param_names']
     X_param_names = model['X_param_names']
