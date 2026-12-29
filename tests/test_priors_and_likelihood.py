@@ -8,6 +8,7 @@ from POSEIDON.core import (
     create_star, create_planet, define_model, make_atmosphere,
     wl_grid_constant_R, set_priors,
 )
+from POSEIDON.instrument import init_instrument
 import POSEIDON.retrieval as retrieval
 
 P = np.logspace(2, -7, 100)
@@ -112,3 +113,9 @@ def test_delta_log_x_priors_2d_and_3d():
         delta = samples_2d['Delta_log_H2O_term_' + level]
         assert np.all(bar + np.abs(delta) / 2.0 <= -1.0 + 1e-9)
         assert np.all(bar - np.abs(delta) / 2.0 >= -12.0 - 1e-9)
+
+
+def test_empty_data_bin_raises():
+    w = wl_grid_constant_R(1.0, 5.3, 1000)
+    with pytest.raises(Exception, match='too coarse'):
+        init_instrument(w, np.array([4.0]), np.array([4.0 / 2700.0 / 2.0]), 'JWST_NIRSpec_G395H')
