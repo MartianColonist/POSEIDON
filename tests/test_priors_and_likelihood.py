@@ -39,3 +39,12 @@ def test_set_priors_does_not_mutate_inputs(retrieval_system):
     p2 = set_priors(small_planet, star, _model(), DATA)
     assert p1['prior_ranges']['R_p_ref'] == pytest.approx([0.85 * 1.3, 1.15 * 1.3])
     assert p2['prior_ranges']['R_p_ref'] == pytest.approx([0.85 * 0.3, 1.15 * 0.3])
+
+
+def test_chem_eq_default_priors(retrieval_system):
+    star, planet = retrieval_system
+    priors = set_priors(planet, star, _model(X_profile='chem_eq'), DATA, {}, {})
+    assert priors['prior_ranges']['log_Met'] == [-0.9, 3.9]
+    assert priors['prior_ranges']['C_to_O'] == [0.3, 1.9]
+    assert priors['prior_types']['log_Met'] == 'uniform'
+    assert priors['prior_types']['C_to_O'] == 'uniform'
