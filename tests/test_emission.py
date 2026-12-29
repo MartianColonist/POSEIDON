@@ -41,3 +41,12 @@ def test_emission_photosphere_radius(emission_system):
         radii.append(np.sqrt(F / F_0) * R_p)
     np.testing.assert_allclose(radii[0], radii[1], rtol=1e-6)
     assert np.all(radii[0] < 0.99 * atmosphere['r'][-1, 0, 0])
+
+
+def test_direct_dayside_and_nightside_emission(emission_system):
+    m = define_model('DaysideTest', ['H2', 'He'], ['H2O'],
+                     PT_profile='gradient', PT_dim=2, TwoD_type='D-N')
+    kw = dict(PT=[1500.0, 600.0, 1800.0], geometry_params=np.array([30.0]))
+    day = _run_spectrum(emission_system, m, kind='direct_dayside_emission', **kw)[1]
+    night = _run_spectrum(emission_system, m, kind='direct_nightside_emission', **kw)[1]
+    assert np.all(day[wl > 3.0] > night[wl > 3.0])

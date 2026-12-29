@@ -1389,6 +1389,7 @@ def compute_spectrum(planet, star, model, atmosphere, opac, wl,
     # Check that the requested spectrum model is supported
     if (spectrum_type not in ['transmission', 'emission', 'direct_emission',
                               'dayside_emission', 'nightside_emission',
+                              'direct_dayside_emission', 'direct_nightside_emission',
                               'transmission_time_average']):
         raise Exception("Only transmission spectra and emission " +
                         "spectra are currently supported.")
