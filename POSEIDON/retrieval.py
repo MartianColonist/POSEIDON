@@ -579,8 +579,8 @@ def CLR_Prior(chem_params_drawn, limit = -12.0):
                 # Map log-ratio parameters to mixing ratios
                 X[i] = np.exp(CLR[i]) / normalisation   # Vector of mixing ratios (should sum to 1!)
                 
-                # One final check that all X_i > 10^(-12)
-                if (X[i] < 1.0e-12): 
+                # One final check that all X_i > 10^limit
+                if (X[i] < np.power(10.0, limit)):
                     return (np.ones(n+1)*(-50.0))    # Fails check -> return dummy array of log values
             
             return np.log10(X)   # Return vector of log-mixing ratios

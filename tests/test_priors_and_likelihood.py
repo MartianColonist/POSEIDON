@@ -119,3 +119,14 @@ def test_empty_data_bin_raises():
     w = wl_grid_constant_R(1.0, 5.3, 1000)
     with pytest.raises(Exception, match='too coarse'):
         init_instrument(w, np.array([4.0]), np.array([4.0 / 2700.0 / 2.0]), 'JWST_NIRSpec_G395H')
+
+
+def test_clr_prior_respects_custom_limit():
+    rng = np.random.default_rng(0)
+    draws_low = np.array([retrieval.CLR_Prior(rng.random(3), -15.0) for _ in range(5000)])
+    assert draws_low[draws_low[:, 1] != -50.0].min() < -13.0
+
+    draws_high = np.array([retrieval.CLR_Prior(rng.random(3), -8.0) for _ in range(5000)])
+    valid = draws_high[draws_high[:, 1] != -50.0]
+    assert len(valid) > 0
+    assert valid.min() >= -8.0 - 1e-9
