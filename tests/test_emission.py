@@ -50,3 +50,37 @@ def test_direct_dayside_and_nightside_emission(emission_system):
     day = _run_spectrum(emission_system, m, kind='direct_dayside_emission', **kw)[1]
     night = _run_spectrum(emission_system, m, kind='direct_nightside_emission', **kw)[1]
     assert np.all(day[wl > 3.0] > night[wl > 3.0])
+
+
+def test_patchy_grey_cloud_with_scattering_and_reflection(emission_system):
+    # Thermal scattering with patchy grey cloud deck
+    F = [
+        _run_spectrum(
+            emission_system,
+            define_model('PatchyThermal', ['H2', 'He'], ['H2O'],
+                         cloud_model='MacMad17', cloud_type='deck', cloud_dim=2,
+                         PT_profile='gradient', thermal_scattering=True),
+            PT=[800.0, 2500.0], kind='emission', use_photosphere_radius=False,
+            cloud_params=np.array([-3.0, f]),
+        )[1]
+        for f in (0.0, 0.5, 1.0)
+    ]
+    assert np.all(F[0][wl < 2.0] > 1.5 * F[2][wl < 2.0])
+    np.testing.assert_allclose(F[1], 0.5 * (F[0] + F[2]))
+
+    # Reflection with patchy grey cloud deck (both full grid and 5 um cut)
+    for cut_5um in (False, True):
+        R = [
+            _run_spectrum(
+                emission_system,
+                define_model('PatchyRefl', ['H2', 'He'], ['H2O'],
+                             cloud_model='MacMad17', cloud_type='deck', cloud_dim=2,
+                             PT_profile='gradient', thermal=False, reflection=True,
+                             reflection_up_to_5um=cut_5um),
+                PT=[800.0, 2500.0], kind='emission', use_photosphere_radius=False,
+                cloud_params=np.array([-3.0, f]),
+            )[1]
+            for f in (0.0, 0.5, 1.0)
+        ]
+        assert np.max(np.abs(R[0] - R[2])) > 0.0
+        np.testing.assert_allclose(R[1], 0.5 * (R[0] + R[2]))
