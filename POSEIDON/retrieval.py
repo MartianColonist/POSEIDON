@@ -723,6 +723,12 @@ def PyMultiNest_retrieval(planet, star, model, opac, data, prior_types,
                     # Mixing ratio gradient parameter comes second
                     elif ('Delta' in parameter):
 
+                        # Find the average mixing ratio this gradient applies to (e.g. 
+                        # 'log_H2O_bar_DN_high' for 'Delta_log_H2O_DN_high')
+                        prev_parameter = parameter.replace('Delta_log_' + species + '_',
+                                                           'log_' + species + '_bar_')
+                        last_value = cube[np.where(param_names == prev_parameter)[0][0]]
+
                         # Mixing ratio gradient parameters dynamically update allowed range
                         min_prior_abs = prior_ranges[prev_parameter][0]
                         max_prior_abs = prior_ranges[prev_parameter][1]
@@ -763,7 +769,12 @@ def PyMultiNest_retrieval(planet, star, model, opac, data, prior_types,
                             prev_parameter = parameter
                         
                         # Terminator mixing ratio gradient parameter comes second
-                        elif (parameter == ('Delta_log_' + species + '_term')):
+                        elif (('Delta_log_' + species + '_term') in parameter):
+
+                            # Find the average mixing ratio this gradient applies to (e.g. 
+                            # 'log_H2O_bar_term_high' for 'Delta_log_H2O_term_high')
+                            prev_parameter = parameter.replace('Delta_log_' + species + '_',
+                                                               'log_' + species + '_bar_')
 
                             # Mixing ratio gradient parameters dynamically update allowed range
                             min_prior_abs = prior_ranges[prev_parameter][0]
@@ -773,7 +784,7 @@ def PyMultiNest_retrieval(planet, star, model, opac, data, prior_types,
                             max_prior_delta = prior_ranges[parameter][1]
 
                             # Load chosen abundance from previous parameter
-                            sampled_abundance = cube[i-1]
+                            sampled_abundance = cube[np.where(param_names == prev_parameter)[0][0]]
 
                             # Find largest gradient such that the abundances in all
                             # atmospheric regions satisfy the absolute abundance constraint
@@ -792,18 +803,25 @@ def PyMultiNest_retrieval(planet, star, model, opac, data, prior_types,
                             prev_parameter = parameter
 
                         # Day-night mixing ratio gradient parameter comes third
-                        elif (parameter == ('Delta_log_' + species + '_DN')):
+                        elif (('Delta_log_' + species + '_DN') in parameter):
+
+                            # Find the matching average mixing ratio and terminator gradient
+                            term_parameter = parameter.replace('_DN', '_term')
+                            bar_parameter = term_parameter.replace('Delta_log_' + species + '_',
+                                                                   'log_' + species + '_bar_')
+                            sampled_abundance = cube[np.where(param_names == bar_parameter)[0][0]]
+                            sampled_delta_term = cube[np.where(param_names == term_parameter)[0][0]]
 
                             # Mixing ratio gradient parameters dynamically update allowed range
-                            min_prior_abs = prior_ranges[prev_prev_parameter][0]
-                            max_prior_abs = prior_ranges[prev_prev_parameter][1]
+                            min_prior_abs = prior_ranges[bar_parameter][0]
+                            max_prior_abs = prior_ranges[bar_parameter][1]
 
                             min_prior_delta_DN = prior_ranges[parameter][0]
                             max_prior_delta_DN = prior_ranges[parameter][1]
 
                             # Find minimum and maximum mixing ratio in terminator plane (i.e. evening/morning)
-                            max_term_abundance = cube[i-2] + abs(cube[i-1]/2.0)  # log_X_term_bar + |delta_log_X_term|/2
-                            min_term_abundance = cube[i-2] - abs(cube[i-1]/2.0)  # log_X_term_bar - |delta_log_X_term|/2
+                            max_term_abundance = sampled_abundance + abs(sampled_delta_term/2.0)  # log_X_term_bar + |delta_log_X_term|/2
+                            min_term_abundance = sampled_abundance - abs(sampled_delta_term/2.0)  # log_X_term_bar - |delta_log_X_term|/2
 
                             # Find largest gradient such that the abundances in all
                             # atmospheric regions satisfy the absolute abundance constraint
@@ -835,6 +853,11 @@ def PyMultiNest_retrieval(planet, star, model, opac, data, prior_types,
                     
                         # Mixing ratio gradient parameter comes second
                         elif ('Delta' in parameter):
+
+                            # Find the average mixing ratio this gradient applies to
+                            prev_parameter = parameter.replace('Delta_log_' + species + '_',
+                                                               'log_' + species + '_bar_')
+                            last_value = cube[np.where(param_names == prev_parameter)[0][0]]
 
                             # Mixing ratio gradient parameters dynamically update allowed range
                             min_prior_abs = prior_ranges[prev_parameter][0]

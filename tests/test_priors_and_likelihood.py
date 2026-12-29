@@ -8,6 +8,7 @@ from POSEIDON.core import (
     create_star, create_planet, define_model, make_atmosphere,
     wl_grid_constant_R, set_priors,
 )
+import POSEIDON.retrieval as retrieval
 
 P = np.logspace(2, -7, 100)
 wl = wl_grid_constant_R(0.6, 5.0, 100)
@@ -71,3 +72,43 @@ def test_temperature_outside_chemistry_grid_rejected(retrieval_system):
             np.array([temp]), np.array([0.55, 0.0]), chemistry_grid=grid,
         )
         assert atmosphere['is_physical'] is False
+
+
+def _draw_priors(m, prior_ranges, n_draws=500):
+    star = create_star(R_Sun, 6000.0, 4.4, 0.0, wl=wl)
+    planet = create_planet('TestPlanet', R_p, mass=0.7 * M_J, T_eq=1400.0)
+    priors = set_priors(planet, star, m, DATA, {}, copy.deepcopy(prior_ranges))
+    store = {}
+    orig_run = retrieval.pymultinest.run
+    retrieval.pymultinest.run = lambda LogLikelihood, Prior, n_dims, **kwargs: store.update(Prior=Prior, n=n_dims)
+    try:
+        retrieval.PyMultiNest_retrieval(
+            planet, star, m, None, DATA, priors['prior_types'], priors['prior_ranges'],
+            'transmission', wl, P, 10.0, R_p, 1e-2, 0.17, 2, 4, len(m['param_names']),
+            None, None, None, None, None, None, None, None, False, None,
+        )
+    finally:
+        retrieval.pymultinest.run = orig_run
+    cube = np.random.default_rng(0).random((n_draws, store['n']))
+    for row in cube:
+        store['Prior'](row, store['n'], store['n'])
+    return dict(zip(m['param_names'], cube.T))
+
+
+def test_delta_log_x_priors_2d_and_3d():
+    m3d = _model(PT_profile='gradient', PT_dim=3, X_profile='gradient', X_dim=3,
+                 species_EM_gradient=['H2O'], species_DN_gradient=['H2O'],
+                 species_vert_gradient=['H2O'])
+    samples_3d = _draw_priors(m3d, {'log_X': [-12, -1], 'Delta_log_X': [-4, 4]})
+    assert samples_3d['Delta_log_H2O_term_high'].min() < -2.0
+    assert samples_3d['Delta_log_H2O_DN_high'].max() > 2.0
+
+    m2d = _model(PT_profile='gradient', PT_dim=2, TwoD_type='E-M',
+                 X_profile='two-gradients', X_dim=2,
+                 species_EM_gradient=['H2O'], species_vert_gradient=['H2O'])
+    samples_2d = _draw_priors(m2d, {'log_X': [-12, -1]})
+    for level in ('high', 'mid'):
+        bar = samples_2d['log_H2O_bar_term_' + level]
+        delta = samples_2d['Delta_log_H2O_term_' + level]
+        assert np.all(bar + np.abs(delta) / 2.0 <= -1.0 + 1e-9)
+        assert np.all(bar - np.abs(delta) / 2.0 >= -12.0 - 1e-9)
