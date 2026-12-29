@@ -242,6 +242,11 @@ def angular_grids(Atmosphere_dimension, TwoD_type, N_slice_EM, N_slice_DN,
             phi_edge = np.append(phi_edge, np.array([np.pi/2.0]))
 
             
+    # Remove floating point error at the terminator plane and north pole, since
+    # the edges at exactly 0.0 receive special treatment in transmission.py
+    phi_edge[np.abs(phi_edge) < 1.0e-12] = 0.0
+    theta_edge[np.abs(theta_edge) < 1.0e-12] = 0.0
+
     # Compute angular width of each sector and zone
     dphi = np.diff(phi_edge)
     dtheta = np.diff(theta_edge)

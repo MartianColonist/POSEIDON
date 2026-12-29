@@ -7,6 +7,7 @@ from POSEIDON.core import (
     create_star, create_planet, define_model, make_atmosphere,
     read_opacities, compute_spectrum, wl_grid_constant_R,
 )
+from POSEIDON.geometry import angular_grids
 from POSEIDON.transmission import TRIDENT
 
 P = np.logspace(2, -7, 100)
@@ -68,3 +69,10 @@ def test_nightside_more_extended_than_dayside():
                               kappa, np.zeros_like(kappa), 0, 0, 0.0, 0.0, R_Sun, 0.0,
                               -90.0, 90.0, a['phi_edge'], a['theta_edge'])[0])
     assert depths[0] == pytest.approx(depths[1], rel=1e-6)
+
+
+def test_terminator_edge_is_exact_zero():
+    for n_slice in (2, 4, 6, 10, 12, 14, 18):
+        for beta in np.arange(5.0, 70.0, 2.5):
+            theta_edge = angular_grids(2, 'D-N', 2, n_slice, 0.0, beta, False, False)[3]
+            assert np.any(theta_edge == 0.0)
