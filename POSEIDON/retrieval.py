@@ -407,11 +407,13 @@ def forward_model(param_vector, planet, star, model, opac, data, wl, P, P_ref_se
             # re-step here just returns the spacing 
             delta_log_p = np.linspace(log_P_min, log_P_max, num=num_of_knots, retstep=True)[1]
 
-            # Sum in Equation 11, with the addition of a 1/2 ln (2 pi sigma_smooth**2) from Line et al 2011
-            sum = np.sum(((T_points[2:] - 2*T_points[1:-1] + T_points[:-2])**2)/(delta_log_p**3) ) - 0.5 * np.log(2*np.pi*sigma_s**2)
-            
-            # Prefix remains the same from Equation 11
-            ln_prior_TP = (-1.0/(2.0*sigma_s**2)) * (1/(log_P_max-log_P_min)) * sum
+            # Sum in Equation 11
+            sum = np.sum(((T_points[2:] - 2*T_points[1:-1] + T_points[:-2])**2)/(delta_log_p**3))
+
+            # Equation 11, with the addition of the Gaussian normalisation, -1/2 ln (2 pi sigma_s**2),
+            # since sigma_s is a free parameter (as in Line et al. 2015)
+            ln_prior_TP = ((-1.0/(2.0*sigma_s**2)) * (1/(log_P_max-log_P_min)) * sum
+                           - 0.5 * np.log(2*np.pi*sigma_s**2))
 
         else:
             ln_prior_TP = 0

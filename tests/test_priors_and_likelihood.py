@@ -6,7 +6,7 @@ import pytest
 from POSEIDON.constants import R_Sun, R_J, M_J
 from POSEIDON.core import (
     create_star, create_planet, define_model, make_atmosphere,
-    wl_grid_constant_R, set_priors,
+    read_opacities, wl_grid_constant_R, set_priors,
 )
 from POSEIDON.instrument import init_instrument
 import POSEIDON.retrieval as retrieval
@@ -130,3 +130,22 @@ def test_clr_prior_respects_custom_limit():
     valid = draws_high[draws_high[:, 1] != -50.0]
     assert len(valid) > 0
     assert valid.min() >= -8.0 - 1e-9
+
+
+def test_pelletier_pt_penalty_normalisation(retrieval_system, monkeypatch):
+    star, planet = retrieval_system
+    monkeypatch.setattr(retrieval, 'bin_spectrum_to_data', lambda *args: 0)
+    m = _model(PT_profile='Pelletier', number_P_knots=5, PT_penalty=True)
+    opac = read_opacities(m, wl, T_fine=np.arange(300, 3010, 10.0),
+                          log_P_fine=np.arange(-6.0, 2.2, 0.2), testing=True)
+    opac['sigma_stored'][:] = 0.0
+    ln_prior = [
+        retrieval.forward_model(
+            np.array([1.3] + [1000.0] * 5 + [sigma, -4.0]),
+            planet, star, m, opac, None, wl, P, 10.0,
+            None, 1e-2, 0.17, 2, 4, 'transmission',
+            *[None] * 6, np.array([0.0]), None, False, None,
+        )[3]
+        for sigma in (100.0, 1000.0)
+    ]
+    assert ln_prior[0] - ln_prior[1] == pytest.approx(np.log(10.0))
