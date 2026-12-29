@@ -1861,7 +1861,9 @@ def assign_assumptions_and_compute_single_stream_emission(P, T, dz, wl, kappa_to
         elif (device == 'gpu'):
             F_p, dtau = emission_single_stream_GPU(T, dz, wl, kappa_tot, Gauss_quad)
 
-        dtau = np.flip(dtau, axis=0)   # Flip optical depth pressure axis back
+        # Note: the single stream functions already return dtau ordered from the
+        # bottom to the top of the atmosphere, so no flip is needed here
+        # (unlike emission_Toon)
 
         # For 1 + 1D fractional clouds
         if cloud_dim == 2:
