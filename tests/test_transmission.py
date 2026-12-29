@@ -38,3 +38,15 @@ def test_uniform_haze_matches_full_coverage_patchy_haze(transmission_system):
     _, haze = _run_transmission(transmission_system, m_1d, cloud_params=np.array([4.0, -4.0]))
     _, patchy = _run_transmission(transmission_system, m_2d, cloud_params=np.array([4.0, -4.0, 1.0]))
     np.testing.assert_allclose(haze, patchy, rtol=1e-10)
+
+
+def test_limb_crossing_atmosphere_returns_finite_spectrum(transmission_system):
+    m = define_model('LimbTest', ['H2', 'He'], ['H2O'])
+    atmosphere, full = _run_transmission(transmission_system, m)
+    r_mid = 0.5 * (atmosphere['r'][0, 0, 0] + atmosphere['r'][-1, 0, 0])
+    inner = _run_transmission(transmission_system, m, y_p=R_Sun - r_mid)[1]
+    outer = _run_transmission(transmission_system, m, y_p=R_Sun + r_mid)[1]
+    for spec in (inner, outer):
+        assert np.all(np.isfinite(spec))
+        assert np.all(spec >= 0.0)
+    assert np.all(outer < full)

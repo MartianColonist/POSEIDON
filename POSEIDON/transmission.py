@@ -709,8 +709,9 @@ def area_overlap_circles(d, r_1, r_2):
     r_2_sq = r_2**2
 
     # Compute angles from star-planet line to R_p = R_s intersection
-    phi_1 = np.arccos((d_sq + r_1_sq - r_2_sq)/(2 * d * r_1))  # Angle at planet centre
-    phi_2 = np.arccos((d_sq + r_2_sq - r_1_sq)/(2 * d * r_2))  # Angle at star centre
+    # (clipping handles one circle fully inside the other, or no overlap)
+    phi_1 = np.arccos(np.clip((d_sq + r_1_sq - r_2_sq)/(2 * d * r_1), -1.0, 1.0))  # Angle at planet centre
+    phi_2 = np.arccos(np.clip((d_sq + r_2_sq - r_1_sq)/(2 * d * r_2), -1.0, 1.0))  # Angle at star centre
         
     # Evaluate the overlapping area analytically
     A_overlap = (r_1_sq * (phi_1 - 0.5 * np.sin(2.0 * phi_1)) +
