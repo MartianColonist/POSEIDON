@@ -76,3 +76,14 @@ def test_terminator_edge_is_exact_zero():
         for beta in np.arange(5.0, 70.0, 2.5):
             theta_edge = angular_grids(2, 'D-N', 2, n_slice, 0.0, beta, False, False)[3]
             assert np.any(theta_edge == 0.0)
+
+
+def test_1d_pt_profile_with_2d_composition(transmission_system):
+    kw = dict(X_dim=2, TwoD_type='E-M', species_EM_gradient=['H2O'])
+    geometry = dict(geometry_params=np.array([30.0]))
+    m_iso = define_model('Iso2DX', ['H2', 'He'], ['H2O'], PT_profile='isotherm', **kw)
+    m_grad = define_model('Grad2DX', ['H2', 'He'], ['H2O'], PT_profile='gradient', **kw)
+    atmosphere, iso = _run_transmission(transmission_system, m_iso, X=[-3.0, 1.0], **geometry)
+    assert atmosphere['T'].shape == atmosphere['r'].shape
+    _, grad = _run_transmission(transmission_system, m_grad, PT=[1200.0, 1200.0], X=[-3.0, 1.0], **geometry)
+    np.testing.assert_allclose(iso, grad, rtol=1e-9)
