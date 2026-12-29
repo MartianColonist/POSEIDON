@@ -7,6 +7,7 @@ from POSEIDON.core import (
     create_star, create_planet, define_model, make_atmosphere,
     read_opacities, compute_spectrum, wl_grid_constant_R,
 )
+from POSEIDON.transmission import TRIDENT
 
 P = np.logspace(2, -7, 100)
 wl = wl_grid_constant_R(0.6, 5.0, 100)
@@ -50,3 +51,20 @@ def test_limb_crossing_atmosphere_returns_finite_spectrum(transmission_system):
         assert np.all(np.isfinite(spec))
         assert np.all(spec >= 0.0)
     assert np.all(outer < full)
+
+
+def test_nightside_more_extended_than_dayside():
+    planet = create_planet('TestPlanet', R_p, mass=0.7 * M_J, T_eq=1400.0)
+    m = define_model('NightExtended', ['H2', 'He'], ['H2O'],
+                     PT_profile='gradient', PT_dim=2, X_profile='gradient', X_dim=2,
+                     TwoD_type='D-N', species_DN_gradient=['H2O'])
+    depths = []
+    for delta in (3.0, -3.0):
+        a = make_atmosphere(planet, m, P, 10.0, R_p,
+                            np.array([1200.0, 0.0, 1200.0]), np.array([-2.0, delta]),
+                            geometry_params=np.array([30.0]))
+        kappa = a['n'][..., None] * 1e-25
+        depths.append(TRIDENT(P, a['r'], a['r_up'], a['r_low'], a['dr'], np.array([1.0]),
+                              kappa, np.zeros_like(kappa), 0, 0, 0.0, 0.0, R_Sun, 0.0,
+                              -90.0, 90.0, a['phi_edge'], a['theta_edge'])[0])
+    assert depths[0] == pytest.approx(depths[1], rel=1e-6)

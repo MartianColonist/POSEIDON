@@ -804,16 +804,17 @@ def TRIDENT(P, r, r_up, r_low, dr, wl, kappa_clear, kappa_cloud, enable_deck,
     # Find index of deep pressure below which atmosphere is homogenous (usually 10 bar)
     i_bot = 0   #np.argmin(np.abs(P - P_deep))
     
-    # Find index of dayside sector with maximum radial extent
-    j_top = np.argmax(r[-1,:,0])
-    
+    # Find indices of the sector and zone with maximum radial extent (usually the
+    # dayside, but composition gradients can make the nightside more extended)
+    j_top, k_top = np.unravel_index(np.argmax(r_up[-1,:,:]), r_up[-1,:,:].shape)
+
     # Compute maximum radial extent of atmosphere
-    R_max = r_up[-1,j_top,0]    # Maximal radial extent across all sectors
-    R_max_sq = R_max*R_max      # Squared maximal radial extent
+    R_max = r_up[-1,j_top,k_top]    # Maximal radial extent across all columns
+    R_max_sq = R_max*R_max          # Squared maximal radial extent
     
-    # Initialise impact parameter array to radial array in sector with maximal extent
-    b = r_up[:,j_top,0]    # Impact parameters given by upper layer boundaries in dayside
-    db = dr[:,j_top,0]     # Differential impact parameter array 
+    # Initialise impact parameter array to radial array in column with maximal extent
+    b = r_up[:,j_top,k_top]    # Impact parameters given by upper layer boundaries
+    db = dr[:,j_top,k_top]     # Differential impact parameter array 
     N_b = b.shape[0]       # Length of impact parameter array  
   
   #  N_b = 1000
@@ -884,7 +885,7 @@ def TRIDENT(P, r, r_up, r_low, dr, wl, kappa_clear, kappa_cloud, enable_deck,
     if ((d > (R_s - R_max)) and (d < (R_s + R_max)) and (N_sectors == 1)):
 
         # Use analytic area of circles to find partial annulus area for 1D grazing atmosphere 
-        dA_atm = np.outer((area_overlap_circles(d, r_up[:,0,0], R_s) - area_overlap_circles(d, r_low[:,0,0], R_s)), 
+        dA_atm = np.outer((area_overlap_circles(d, r_up[:,j_top,k_top], R_s) - area_overlap_circles(d, r_low[:,j_top,k_top], R_s)), 
                           np.ones_like(dphi_grid))
 
         dA_atm_overlap = dA_atm   # No delta_ray needed since we calculated the overlapping area exactly
