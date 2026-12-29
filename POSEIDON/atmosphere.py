@@ -2398,7 +2398,14 @@ def profiles(P, R_p, g_0, PT_profile, X_profile, PT_state, P_ref, R_p_ref,
             if (chemistry_grid == None):
                 raise Exception("Error: no chemistry grid loaded for an equilibrium model")
 
-            # Unpack C/O and Metallicity 
+            # Reject models with temperatures outside the chemistry grid
+            if ((np.min(T) < chemistry_grid['T_grid'][0]) or
+                (np.max(T) > chemistry_grid['T_grid'][-1])):
+
+                # Quit computations if model rejected
+                return 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, False
+
+            # Unpack C/O and Metallicity
             C_to_O = log_X_state[0]
             log_Met = log_X_state[1]
 

@@ -5,7 +5,8 @@ import pytest
 
 from POSEIDON.constants import R_Sun, R_J, M_J
 from POSEIDON.core import (
-    create_star, create_planet, define_model, wl_grid_constant_R, set_priors,
+    create_star, create_planet, define_model, make_atmosphere,
+    wl_grid_constant_R, set_priors,
 )
 
 P = np.logspace(2, -7, 100)
@@ -48,3 +49,25 @@ def test_chem_eq_default_priors(retrieval_system):
     assert priors['prior_ranges']['C_to_O'] == [0.3, 1.9]
     assert priors['prior_types']['log_Met'] == 'uniform'
     assert priors['prior_types']['C_to_O'] == 'uniform'
+
+
+def test_temperature_outside_chemistry_grid_rejected(retrieval_system):
+    grid = {
+        'grid': 'fastchem',
+        'T_grid': np.array([300.0, 4000.0]),
+        'P_grid': np.array([1.0e-7, 1.0e2]),
+        'Met_grid': np.array([0.1, 100.0]),
+        'C_to_O_grid': np.array([0.1, 2.0]),
+        'log_X_grid': np.full((1, 2, 2, 2, 2), -4.0),
+    }
+    in_bounds = make_atmosphere(
+        retrieval_system[1], _model(X_profile='chem_eq'), P, 10.0, R_p,
+        np.array([1000.0]), np.array([0.55, 0.0]), chemistry_grid=grid,
+    )
+    assert in_bounds['is_physical'] is True
+    for temp in (200.0, 4500.0):
+        atmosphere = make_atmosphere(
+            retrieval_system[1], _model(X_profile='chem_eq'), P, 10.0, R_p,
+            np.array([temp]), np.array([0.55, 0.0]), chemistry_grid=grid,
+        )
+        assert atmosphere['is_physical'] is False
