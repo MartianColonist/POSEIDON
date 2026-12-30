@@ -2339,7 +2339,12 @@ def profiles(P, R_p, g_0, PT_profile, X_profile, PT_state, P_ref, R_p_ref,
         # Gaussian smooth P-T profile
         T = T_rough   # No need to Gaussian smooth a user profile
 
-     # Check if any of the values in T are negative
+    # Expand 1D profiles onto the background grid when only the composition varies
+    # between sectors or zones (e.g. PT_profile = 'isotherm' with X_dim = 2)
+    if (T.shape[1:] != (N_sectors, N_zones)):
+        T = np.broadcast_to(T, (len(P), N_sectors, N_zones)).copy()
+
+    # Check if any of the values in T are negative
     if (np.any(T < 0.0)): 
         
         # Quit computations if model rejected

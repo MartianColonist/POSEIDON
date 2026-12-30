@@ -2040,8 +2040,8 @@ def unpack_cloud_params(param_names, clouds_in, cloud_model, cloud_dim,
             f_cloud = phi_c   # Rename for consistency with Iceberg cloud
             theta_0 = -90.0   # Uniform from day to night
         else:
-            if (enable_deck == 1):
-                f_cloud, phi_0, theta_0 = 1.0, -90.0, -90.0  # 1D uniform cloud
+            if ((enable_deck == 1) or (enable_haze == 1)):
+                f_cloud, phi_0, theta_0 = 1.0, -90.0, -90.0  # 1D uniform cloud and/or haze
             else:
                 f_cloud, phi_0, theta_0 = 0.0, -90.0, 90.0   # Dummy values, not used when cloud-free
 
