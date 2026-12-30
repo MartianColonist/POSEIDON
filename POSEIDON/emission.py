@@ -1861,7 +1861,9 @@ def assign_assumptions_and_compute_single_stream_emission(P, T, dz, wl, kappa_to
         elif (device == 'gpu'):
             F_p, dtau = emission_single_stream_GPU(T, dz, wl, kappa_tot, Gauss_quad)
 
-        dtau = np.flip(dtau, axis=0)   # Flip optical depth pressure axis back
+        # Note: the single stream functions already return dtau ordered from the
+        # bottom to the top of the atmosphere, so no flip is needed here
+        # (unlike emission_Toon)
 
         # For 1 + 1D fractional clouds
         if cloud_dim == 2:
@@ -2208,7 +2210,7 @@ def assign_assumptions_and_compute_thermal_scattering_emission(P, T, dz, wl, kap
         if cloud_dim == 2:
             
             # 1D + 1D is clear + cloudy, so need to compute clear model here 
-            if (len(aerosol_species) == 1):
+            if (len(aerosol_species) <= 1):   # 0 for gray clouds (e.g. MacMad17)
 
                 F_p_clear, dtau_clear = emission_Toon(P, T, wl, dtau_tot_clear, 
                                                         kappa_Ray, kappa_cloud_clear, kappa_tot_clear,
@@ -2563,7 +2565,7 @@ def assign_assumptions_and_compute_reflection(P, T, dz, wl, kappa_tot, dtau_tot,
             # For 1 + 1D patchy clouds
             if cloud_dim == 2:
 
-                if (len(aerosol_species) == 1):
+                if (len(aerosol_species) <= 1):   # 0 for gray clouds (e.g. MacMad17)
 
                     dtau_tot_clear_cut = dtau_tot_clear[:,:index_5um]
                     kappa_cloud_clear_cut = kappa_cloud_clear[:,:,:,:index_5um]
@@ -2661,7 +2663,7 @@ def assign_assumptions_and_compute_reflection(P, T, dz, wl, kappa_tot, dtau_tot,
             
             if cloud_dim == 2:
                 # 1D + 1D is clear + cloudy, so need to compute clear model here 
-                if (len(aerosol_species) == 1):
+                if (len(aerosol_species) <= 1):   # 0 for gray clouds (e.g. MacMad17)
                     albedo_clear = reflection_Toon(P, wl, dtau_tot_clear,
                                             kappa_Ray, kappa_cloud_clear, kappa_tot_clear,
                                             w_cloud, g_cloud, zone_idx,
