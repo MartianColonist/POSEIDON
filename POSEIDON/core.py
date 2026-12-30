@@ -2400,6 +2400,10 @@ def set_priors(planet, star, model, data, prior_types = {}, prior_ranges = {}):
     
     '''
 
+    # Copy the user's dictionaries, since entries are converted and added below
+    prior_types = dict(prior_types)
+    prior_ranges = dict(prior_ranges)
+
     # Unpack parameter names
     param_names = model['param_names']
     X_param_names = model['X_param_names']
@@ -2514,7 +2518,8 @@ def set_priors(planet, star, model, data, prior_types = {}, prior_ranges = {}):
         if (parameter not in prior_ranges):
             
             # Special case for mixing ratio parameters
-            if (parameter in X_param_names):
+            if ((parameter in X_param_names) and 
+                (parameter not in ['C_to_O', 'log_Met'])):
 
                 # Set non-specified pressure of mid mixing ratio prior to that for 'log_P_mid'
                 if ('log_P_' in parameter):
@@ -2610,7 +2615,8 @@ def set_priors(planet, star, model, data, prior_types = {}, prior_ranges = {}):
         if (parameter not in prior_types):
 
             # Special case for mixing ratio parameters
-            if (parameter in X_param_names):
+            if ((parameter in X_param_names) and 
+                (parameter not in ['C_to_O', 'log_Met'])):
 
                 # Set non-specified pressure of mid mixing ratio prior to that for 'log_P_mid'
                 if ('log_P_' in parameter):

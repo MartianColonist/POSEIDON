@@ -293,7 +293,15 @@ def init_instrument(wl, wl_data, half_width, instrument):
             sigma[n] = sigma_um[n]/dwl   
             
             # Compute normalisation of sensitivity function for each wl bin      
-            norm[n] = trapz(sensitivity[bin_left[n]:bin_right[n]], wl[bin_left[n]:bin_right[n]])  
+            norm[n] = trapz(sensitivity[bin_left[n]:bin_right[n]], wl[bin_left[n]:bin_right[n]])
+
+            # Bins without any response would silently produce NaN model points
+            if (norm[n] == 0.0):
+                raise Exception("Error: cannot bin the model to the data point at " + 
+                                str(wl_data[n]) + " μm for " + instrument + ". Either the " +
+                                "model wavelength grid is too coarse (need at least 3 model " +
+                                "points per data bin, so increase R) or the data lies " +
+                                "outside the instrument sensitivity function.")
         
     elif (photometric == True):
         
